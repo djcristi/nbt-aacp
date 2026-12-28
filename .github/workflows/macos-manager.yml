@@ -5,7 +5,7 @@ name: macOS Apps Manager
 
 on:
   push:
-    branches: [macos]
+    branches: [apps-macos-port]
   workflow_dispatch:
     inputs:
       runner:
@@ -82,7 +82,7 @@ jobs:
             build/installer/*.dmg
             build/installer/SHA256SUMS.txt
       - name: Release
-        if: github.ref == 'refs/heads/macos'
+        if: github.ref == 'refs/heads/apps-macos-port'
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
