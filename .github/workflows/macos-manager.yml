@@ -48,8 +48,9 @@ jobs:
         id: version
         run: |
           git fetch --tags --force
-          latest=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | sort -V | tail -n 1)
           base=$(node -p "require('./package.json').version")
+          major=$(node -p "require('./package.json').version.split('.')[0]")
+          latest=$(git tag -l "v$major.[0-9]*.[0-9]*" | grep -E "^v$major\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1 || true)
           version=$(node -e '
             const [base, latest] = process.argv.slice(1);
             const parse = text => text.replace(/^v/, "").split(".").map(Number);
