@@ -5,7 +5,7 @@
   "private": true,
   "license": "GPL-3.0-only",
   "author": "Kamil Bugla (Kammelleon)",
-  "mynbtReleaseRepository": "djcristi/myNBT-iD4-Apps",
+  "mynbtReleaseRepository": "djcristi/nbt-aacp",
   "main": "manager/src/main/index.js",
   "imports": {
     "#nbt/*": "./manager/src/nbt/*.js",

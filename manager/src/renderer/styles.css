@@ -16,7 +16,7 @@
   --info-bg: #e7eef9;
   --bad: #b3261e;
   --bad-bg: #fcebea;
-  font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   color: var(--text);
   background: var(--page);
 }
@@ -25,6 +25,19 @@
 [hidden] { display: none !important; }
 html, body { height: 100%; }
 body { display: grid; grid-template-columns: 248px minmax(0, 1fr); margin: 0; overflow: hidden; }
+
+/* macOS keeps its traffic lights over the page; the strip drags the window and gives them room */
+.titlebar-drag { display: none; }
+html[data-os="darwin"] body { grid-template-rows: 36px minmax(0, 1fr); }
+html[data-os="darwin"] .titlebar-drag {
+  display: block;
+  grid-column: 1 / -1;
+  background: linear-gradient(to right, var(--side) 0, var(--side) 247px, var(--line) 247px, var(--line) 248px, var(--page) 248px);
+  -webkit-app-region: drag;
+  user-select: none;
+}
+html[data-os="darwin"] .sidebar { padding-top: 16px; }
+html[data-os="darwin"] main { padding-top: 16px; }
 h1, h2, p, dl, dd { margin: 0; }
 h1 { font-size: 20px; font-weight: 600; line-height: 1.3; }
 h2 { font-size: 13px; font-weight: 600; }

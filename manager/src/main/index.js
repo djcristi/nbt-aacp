@@ -8,6 +8,7 @@ const { REPLACES } = require('./manager-swap');
 const { sessionLog } = require('./session-log');
 const { ManagerUpdater } = require('./updater');
 const { openWindow } = require('./window');
+const { installAppMenu } = require('./menu');
 
 // a browser opened from here must not pass it on to a Manager that is downloaded and started there
 const replaced = process.env[REPLACES];
@@ -63,6 +64,7 @@ function startLog(root) {
 
 app.whenReady().then(() => {
   const root = app.getAppPath();
+  installAppMenu();
   const journal = startLog(root);
   const payload = app.isPackaged ? join(process.resourcesPath, 'payload') : join(root, 'build/payload');
   const handlers = registerHandlers({ root, payload, userData: app.getPath('userData'), updates: updater(), journal,

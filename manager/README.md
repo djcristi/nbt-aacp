@@ -201,8 +201,8 @@ release, check out its tag and run the script again.
 
 ### macOS app (fork)
 
-The fork `djcristi/myNBT-iD4-Apps` publishes ready-made macOS packages on its
-[releases page](https://github.com/djcristi/myNBT-iD4-Apps/releases):
+The fork `djcristi/nbt-aacp` publishes ready-made macOS packages on its
+[releases page](https://github.com/djcristi/nbt-aacp/releases):
 `myNBT-Apps-Manager-<version>-mac-<arm64|x64>.zip` and `.dmg`. GitHub Actions builds them on every push to the
 `macos` branch (`.github/workflows/macos-manager.yml`): it installs Node and the npm packages, extracts the head unit
 files from upstream's official release (`manager/tools/payload_from_release.sh 1.3.3`), records the payload in
