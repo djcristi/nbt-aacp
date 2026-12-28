@@ -30,3 +30,15 @@ Same as upstream: `docs/DEVELOPMENT.md` — Windows host with QNX SDP 6.5.0, `py
 CI in `.github/workflows/build.yml` (GitHub-hosted `windows-latest`). This fork needs its own private
 `local.7z` (QNX toolchain + licence + `hmi-libs` from the car) in repository secrets; the files are not
 committed here.
+
+## Releases and tags (shared repo: nbt + apps)
+
+The repository hosts two projects in different branches, so tags and releases share one list:
+
+| Project | Branch | Tag / release | Notes |
+|---|---|---|---|
+| nbt-aacp (this fork) | `main` | upstream scheme `v<date>.<run>-<sha8>` (e.g. `v2026.12.29.183-...`) | `build.yml` publishes them as **pre-releases only**. Never promote one to "Latest" or make it a stable release here. |
+| myNBT-iD4-Apps | `macos` (CI `macos-manager.yml` publishes `vX.Y.Z`) and `apps-main` (base, no publish) | **Kammelleon scheme `v1.3.x`** / `v1.3.4`, `v1.3.5`... | The Apps updater reads `/releases/latest` and accepts only exact `vX.Y.Z` tags, so keep the NBT releases as pre-releases (they are ignored by it). |
+
+Secrets: NBT uses `VM_ARCHIVE_URL` + `RES_7Z_PASSWORD`; the Apps workflow uses only the default `GITHUB_TOKEN` (`contents: write`). Do not mix them.
+Branches: `main` = nbt-aacp only; `macos` = Apps Manager for macOS work + its releases; `apps-main` = Kammelleon base (sync deliberately, no publish). Cross-touches: only this doc and the retry workflow (`macos-manager-retry.yml`) live on `main` outside the nbt tree.
