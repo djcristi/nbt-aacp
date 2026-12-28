@@ -7,6 +7,12 @@ on:
   push:
     branches: [macos]
   workflow_dispatch:
+    inputs:
+      runner:
+        description: Runner label for the macOS job
+        default: macos-15
+        required: false
+        type: string
 
 permissions:
   contents: write
@@ -20,7 +26,7 @@ env:
 
 jobs:
   macos:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
