@@ -188,7 +188,7 @@ You need [Node.js](https://nodejs.org) 24, git, curl and 7-Zip (`brew install no
 ```sh
 git clone https://github.com/Kammelleon/myNBT-iD4-Apps.git
 cd myNBT-iD4-Apps
-git checkout v1.3.0                         # the release whose files you install
+git checkout v1.3.3                         # the release whose files you install
 npm ci
 node node_modules/electron/install.js       # npm may skip Electron's download script; this fetches it
 sh manager/tools/payload_from_release.sh    # puts the release's head unit files into build/payload
@@ -198,6 +198,32 @@ npm start
 `payload_from_release.sh` downloads the release exe, checks it against the release's `SHA256SUMS.txt` and extracts
 only its `payload` folder. Logs go to `build/mynbt/logs`. A copy run from source does not update itself: for a new
 release, check out its tag and run the script again.
+
+### macOS app (fork)
+
+The fork `djcristi/myNBT-iD4-Apps` publishes ready-made macOS packages on its
+[releases page](https://github.com/djcristi/myNBT-iD4-Apps/releases):
+`myNBT-Apps-Manager-<version>-mac-<arm64|x64>.zip` and `.dmg`. GitHub Actions builds them on every push to the
+`macos` branch (`.github/workflows/macos-manager.yml`): it installs Node and the npm packages, extracts the head unit
+files from upstream's official release (`manager/tools/payload_from_release.sh 1.3.3`), records the payload in
+`build/manager-bundles.json` with `node manager/tools/verify_payload.js <commit>`, then runs `npm run dist:mac`.
+
+The packaged Mac app updates itself from this fork's releases: GitHub gives the zip's checksum, the Manager downloads
+it, checks the checksum, unzips the new `.app` next to the old one (via `ditto`), starts it, and the new version swaps
+the two bundles once the old window closes. Only the zip is downloaded; the `.dmg` is for installing by hand. The app
+is ad-hoc signed, without an Apple Developer ID, so a copy downloaded in a browser needs **System Settings > Privacy &
+Security > Open Anyway** the first time. The release workflow bumps the patch version on every run (`v1.3.4`,
+`v1.3.5`, ...), keeping the workflow's `PAYLOAD_VERSION` in step with the upstream payload release.
+
+To build a macOS copy by hand:
+
+```sh
+npm ci
+node node_modules/electron/install.js
+sh manager/tools/payload_from_release.sh 1.3.3
+node manager/tools/verify_payload.js "$(git rev-parse HEAD)"
+npm run dist:mac                            # writes build/installer/*-mac-<arch>.zip and *.dmg
+```
 
 On a Mac, the ENET adapter gets a 169.254 address by itself once the ignition is on. If **Auto-connect** finds
 nothing, check under **System Settings > Network** that the adapter is connected, or use **Manual** with

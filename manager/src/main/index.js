@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 const { app, dialog, net } = require('electron');
 const os = require('node:os');
-const { dirname, join } = require('node:path');
+const { dirname, join, resolve } = require('node:path');
 const { setTimeout: delay } = require('node:timers/promises');
 const { registerHandlers } = require('./ipc');
 const { REPLACES } = require('./manager-swap');
@@ -33,9 +33,14 @@ async function takeLock() {
   app.exit(0);
 }
 
-// only the portable exe can replace itself; a copy run from source or unpacked has no updates
+// the Windows portable exe or the macOS .app bundle can replace itself; a copy run from source has no updates
+function ownFile() {
+  if (process.platform === 'darwin') return resolve(dirname(process.execPath), '..', '..');
+  return process.env.PORTABLE_EXECUTABLE_FILE;
+}
+
 function updater() {
-  const own = process.env.PORTABLE_EXECUTABLE_FILE;
+  const own = ownFile();
   if (!app.isPackaged || !own) return null;
   return new ManagerUpdater({ version: app.getVersion(), exe: replaced || own, replaces: Boolean(replaced),
     folder: join(app.getPath('userData'), 'update'), fetch: (url, options) => net.fetch(url, options), takeLock });
@@ -44,7 +49,8 @@ function updater() {
 // next to the exe the user opened; a copy run from source keeps its logs in build
 function startLog(root) {
   const beside = replaced ? dirname(replaced) : process.env.PORTABLE_EXECUTABLE_DIR ??
-    (app.isPackaged ? dirname(app.getPath('exe')) : join(root, 'build'));
+    (app.isPackaged ? (process.platform === 'darwin' ? dirname(ownFile()) : dirname(app.getPath('exe'))) :
+      join(root, 'build'));
   const journal = sessionLog({ folders: [join(beside, 'mynbt/logs'), join(app.getPath('userData'), 'logs')] });
   const system = { win32: 'Windows', darwin: 'macOS', linux: 'Linux' }[process.platform] ?? process.platform;
   journal.write(`myNBT Apps Manager ${app.getVersion()}, ${system} ${os.release()} ${os.arch()}, started ${new Date().toISOString()}`);

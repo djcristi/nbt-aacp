@@ -10,6 +10,7 @@ require.cache[require.resolve('electron')] = { loaded: true, exports: {
   ipcMain: { handle: (channel, run) => handlers.set(channel, run) },
   shell: { openExternal: async url => opened.push(url) } } };
 const { registerHandlers } = require('#main/ipc');
+const { RELEASES_PAGE } = require('#main/updater');
 
 const frame = {};
 const event = { senderFrame: frame, sender: { mainFrame: frame, isDestroyed: () => false, send() {} } };
@@ -56,8 +57,8 @@ test('the check is quiet offline and without an updater, and the releases page c
   setup(null);
   assert.deepEqual(await call('update-check'), { value: null });
   setup({ finish: async () => false, check: async () => { throw new Error('offline'); } });
-  assert.deepEqual(await call('update-check'), { value: { replaced: false, offer: null } });
-  await call('open-link', 'https://github.com/Kammelleon/myNBT-iD4-Apps/releases');
+  assert.deepEqual(await call('update-check'), { value: { replaced: false, offer: null, releasesPage: RELEASES_PAGE } });
+  await call('open-link', RELEASES_PAGE);
   assert.match((await call('open-link', 'https://example.com')).error, /Unknown link/);
-  assert.deepEqual(opened, ['https://github.com/Kammelleon/myNBT-iD4-Apps/releases']);
+  assert.deepEqual(opened, [RELEASES_PAGE]);
 });

@@ -2,7 +2,7 @@
 // the notice about a newer Apps Manager: offer it, download it in the background, restart into it
 (function () {
   const byId = id => document.getElementById('manager-update' + id);
-  const RELEASES_PAGE = 'https://github.com/Kammelleon/myNBT-iD4-Apps/releases';
+  let releasesPage = 'https://github.com/Kammelleon/myNBT-iD4-Apps/releases';
   const PHASES = {
     offered: { title: version => `Version ${version} of the Apps Manager is available`, yes: 'Download now',
       no: 'Later',
@@ -80,6 +80,7 @@
     hold = onHold;
     try {
       const result = await api.checkUpdate();
+      releasesPage = result?.releasesPage ?? releasesPage;
       offer = result?.offer;
       if (offer) {
         byId('-notes').textContent = window.releases.plainNotes(offer.notes);
@@ -92,7 +93,7 @@
 
   byId('-yes').addEventListener('click', () => phase === 'ready' ? restart() : download());
   byId('-no').addEventListener('click', () => turn());
-  byId('-page').addEventListener('click', () => api.openLink(RELEASES_PAGE)
+  byId('-page').addEventListener('click', () => api.openLink(releasesPage)
     .catch(error => turn('failed', error.message)));
   api.onUpdateProgress(progress);
 

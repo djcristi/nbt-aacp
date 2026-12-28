@@ -5,10 +5,10 @@ const { createHash } = require('node:crypto');
 const fs = require('node:fs/promises');
 const { join } = require('node:path');
 const { test } = require('node:test');
-const { ManagerUpdater } = require('#main/updater');
+const { ManagerUpdater, REPOSITORY } = require('#main/updater');
 
-const API = 'https://api.github.com/repos/Kammelleon/myNBT-iD4-Apps/releases/latest';
-const FILES = 'https://github.com/Kammelleon/myNBT-iD4-Apps/releases/download/';
+const API = 'https://api.github.com/repos/' + REPOSITORY + '/releases/latest';
+const FILES = 'https://github.com/' + REPOSITORY + '/releases/download/';
 const NEW = Buffer.from('new Manager');
 
 function release(version, changes = {}, file = {}) {
@@ -30,8 +30,9 @@ async function setup(t) {
     github.asked.push(url);
     return url === API ? Response.json(github.answer, { status: github.status ?? 200 }) : new Response(github.file);
   }
+  // the Windows hand-over; the macOS one has its own test file
   const open = (version = '1.1.1', more = {}) => new ManagerUpdater({ version, exe, folder, fetch,
-    takeLock: async () => {}, ...more });
+    takeLock: async () => {}, platform: 'win32', arch: 'x64', ...more });
   return { place, exe, folder, github, open };
 }
 

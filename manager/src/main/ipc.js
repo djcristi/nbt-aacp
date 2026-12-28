@@ -160,7 +160,7 @@ function registerHandlers({ root, payload, userData, apps = discoverApps(root), 
       log('No check for a new Apps Manager: ' + error.message + '.');
       return null;
     });
-    return { replaced, offer };
+    return { replaced, offer, releasesPage: RELEASES_PAGE };
   });
 
   handle('installer:update-download', async (_args, { send }) => {

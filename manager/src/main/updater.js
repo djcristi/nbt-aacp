@@ -5,14 +5,25 @@ const fs = require('node:fs/promises');
 const { join } = require('node:path');
 const { InstallError } = require('#nbt/errors');
 const { askGitHub, receive, releaseFile } = require('./github');
-const swap = require('./manager-swap');
+const swaps = { win32: require('./manager-swap'), darwin: require('./manager-swap-mac') };
 
-const REPOSITORY = 'Kammelleon/myNBT-iD4-Apps';
+const REPOSITORY = require('../../../package.json').mynbtReleaseRepository ?? 'Kammelleon/myNBT-iD4-Apps';
 const RELEASES_PAGE = `https://github.com/${REPOSITORY}/releases`;
 const LARGEST = 300 * 1024 * 1024;
 const TAG = /^v(\d+\.\d+\.\d+)$/;
-const ASSET = /^myNBT-Apps-Manager(-[\d.]+)?\.exe$/;
-const STAGED = /^(\d+\.\d+\.\d+)\.exe$/;
+const WIN_ASSET = /^myNBT-Apps-Manager(-[\d.]+)?\.exe$/;
+const WIN_STAGED = /^(\d+\.\d+\.\d+)\.exe$/;
+const MAC_ASSET = /^myNBT-Apps-Manager(-[\d.]+)?-mac-(arm64|x64)\.zip$/;
+const MAC_STAGED = /^(\d+\.\d+\.\d+)-mac-(arm64|x64)\.zip$/;
+
+function assetFits(platform, arch) {
+  if (platform !== 'darwin') return name => WIN_ASSET.test(name);
+  return name => MAC_ASSET.exec(name)?.[2] === arch;
+}
+
+function stagedName(version, platform, arch) {
+  return platform === 'darwin' ? version + '-mac-' + arch + '.zip' : version + '.exe';
+}
 
 function newer(version, than) {
   const [a, b] = [version, than].map(text => text.split('.').map(part => parseInt(part, 10)));
@@ -20,9 +31,9 @@ function newer(version, than) {
   return index !== undefined && a[index] > b[index];
 }
 
-function readManager(release, current) {
+function readManager(release, current, platform = process.platform, arch = process.arch) {
   const version = TAG.exec(release?.tag_name ?? '')?.[1];
-  const file = releaseFile(release, REPOSITORY, name => ASSET.test(name), LARGEST);
+  const file = releaseFile(release, REPOSITORY, assetFits(platform, arch), LARGEST);
   if (release?.draft || release?.prerelease || !version || !file || !newer(version, current)) return null;
   return { version, ...file, notes: String(release.body ?? '').slice(0, 20000) };
 }
@@ -50,30 +61,35 @@ async function fetchWhole(fetch, release, path, onProgress) {
   }
 }
 
-// exe: the Manager's file on this PC; replaces: this program is a new version that still has to take that place.
-// takeLock: waits for the lock that keeps a second Manager from starting
+// exe: the Manager's file on this PC (on macOS the .app bundle); replaces: this program is a new version that still
+// has to take that place. takeLock: waits for the lock that keeps a second Manager from starting
 class ManagerUpdater {
   #found = null;
   #finished;
   #downloading;
 
-  constructor({ version, exe, replaces = false, folder, fetch, takeLock, start, limit }) {
-    Object.assign(this, { version, exe, replaces, folder, fetch, takeLock, start, limit });
+  constructor({ version, exe, replaces = false, folder, fetch, takeLock, start, limit,
+    platform = process.platform, arch = process.arch }) {
+    Object.assign(this, { version, exe, replaces, folder, fetch, takeLock, start, limit, platform, arch });
+    this.swap = swaps[platform] ?? swaps.win32;
   }
 
   #staged() {
-    return join(this.folder, this.#found.version + '.exe');
+    return join(this.folder, stagedName(this.#found.version, this.platform, this.arch));
   }
 
   #isReady() {
-    return swap.holds(this.#staged(), this.#found.sha256);
+    return this.swap.holds(this.#staged(), this.#found.sha256);
   }
 
-  // keeps only a finished download of a later version; the one this program runs from stays locked until the next start
+  // keeps only a finished download of a later version for this system; the one this program runs from stays locked
+  // until the next start
   async #tidy() {
     for (const name of await fs.readdir(this.folder).catch(() => [])) {
-      const version = STAGED.exec(name)?.[1];
-      if (name.endsWith('.part') || version && !newer(version, this.version)) {
+      const win = WIN_STAGED.exec(name)?.[1];
+      const mac = MAC_STAGED.exec(name);
+      const keep = win ? newer(win, this.version) : mac ? mac[2] === this.arch && newer(mac[1], this.version) : false;
+      if (name.endsWith('.part') || ((win || mac) && !keep)) {
         await fs.rm(join(this.folder, name), { force: true }).catch(() => {});
       }
     }
@@ -87,14 +103,15 @@ class ManagerUpdater {
 
   async #arrive() {
     const { exe, folder, takeLock, limit } = this;
-    if (this.replaces) await swap.takePlace({ exe, folder, takeLock, limit });
-    else await swap.dropIncoming(exe);
+    if (this.replaces) await this.swap.takePlace({ exe, folder, takeLock, limit });
+    else await this.swap.dropIncoming(exe);
     await this.#tidy();
     return this.replaces;
   }
 
   async check() {
-    this.#found = readManager(await askGitHub(this.fetch, REPOSITORY + '/releases/latest'), this.version);
+    this.#found = readManager(await askGitHub(this.fetch, REPOSITORY + '/releases/latest'), this.version,
+      this.platform, this.arch);
     if (!this.#found) return null;
     const { version, notes } = this.#found;
     return { version, notes, ready: await this.#isReady() };
@@ -109,7 +126,7 @@ class ManagerUpdater {
   async #download(onProgress) {
     if (!this.#found) throw new InstallError('No newer version is known.');
     if (await this.#isReady()) return;
-    await swap.checkWritable(this.exe);
+    await this.swap.checkWritable(this.exe);
     await fs.mkdir(this.folder, { recursive: true });
     await fetchWhole(this.fetch, this.#found, this.#staged(), onProgress);
   }
@@ -123,8 +140,8 @@ class ManagerUpdater {
       throw new InstallError('The downloaded file is missing or damaged. Download it again.');
     }
     const { exe, folder, start, limit } = this;
-    await swap.startNew({ exe, file, sha256: this.#found.sha256, folder, start, limit });
+    await this.swap.startNew({ exe, file, sha256: this.#found.sha256, folder, start, limit });
   }
 }
 
-module.exports = { RELEASES_PAGE, ManagerUpdater };
+module.exports = { RELEASES_PAGE, REPOSITORY, ManagerUpdater };
