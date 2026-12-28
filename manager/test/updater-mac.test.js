@@ -80,3 +80,29 @@ test('a start keeps only a newer download for this Mac', async t => {
   assert.equal(await open().finish(), false);
   assert.deepEqual(await fs.readdir(folder), ['1.3.5-mac-arm64.zip']);
 });
+
+test('a Mac compares the upstream version first and the macOS revision second', async t => {
+  const { github, folder, open } = await setup(t);
+  for (const [running, published, offered] of [
+    ['1.3.3', '1.3.3-mac.1', true],
+    ['1.3.3-mac.1', '1.3.3-mac.2', true],
+    ['1.3.3-mac.2', '1.3.3-mac.1', false],
+    ['1.3.3-mac.2', '1.3.3-mac.2', false],
+    ['1.3.3-mac.9', '1.3.3-mac.10', true],
+    ['1.3.3-mac.2', '1.3.4-mac.1', true],
+    ['1.3.3-mac.2', '1.3.4', true],
+    ['1.3.4-mac.1', '1.3.3-mac.9', false],
+    ['1.3.3-mac.1', '2.0.0-mac.1', true],
+  ]) {
+    github.answer = release(published);
+    assert.equal(Boolean(await open(running).check()), offered, running + ' to ' + published);
+  }
+  github.answer = release('1.3.3-mac.2');
+  const updater = open('1.3.3-mac.1');
+  await updater.check();
+  await updater.download(() => {});
+  assert.deepEqual(await fs.readdir(folder), ['1.3.3-mac.2-mac-arm64.zip']);
+  assert.equal(await open('1.3.3-mac.1').check().then(found => found.ready), true);
+  assert.equal(await open('1.3.3-mac.2').finish(), false);
+  assert.deepEqual(await fs.readdir(folder), []);
+});

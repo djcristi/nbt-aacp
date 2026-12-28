@@ -10,11 +10,11 @@ const swaps = { win32: require('./manager-swap'), darwin: require('./manager-swa
 const REPOSITORY = require('../../../package.json').mynbtReleaseRepository ?? 'Kammelleon/myNBT-iD4-Apps';
 const RELEASES_PAGE = `https://github.com/${REPOSITORY}/releases`;
 const LARGEST = 300 * 1024 * 1024;
-const TAG = /^v(\d+\.\d+\.\d+)$/;
+const TAG = /^v(\d+\.\d+\.\d+(?:-mac\.(\d+))?)$/;
 const WIN_ASSET = /^myNBT-Apps-Manager(-[\d.]+)?\.exe$/;
 const WIN_STAGED = /^(\d+\.\d+\.\d+)\.exe$/;
-const MAC_ASSET = /^myNBT-Apps-Manager(-[\d.]+)?-mac-(arm64|x64)\.zip$/;
-const MAC_STAGED = /^(\d+\.\d+\.\d+)-mac-(arm64|x64)\.zip$/;
+const MAC_ASSET = /^myNBT-Apps-Manager(-[\d.]+(?:-mac\.\d+)?)?-mac-(arm64|x64)\.zip$/;
+const MAC_STAGED = /^(\d+\.\d+\.\d+(?:-mac\.\d+)?)-mac-(arm64|x64)\.zip$/;
 
 function assetFits(platform, arch) {
   if (platform !== 'darwin') return name => WIN_ASSET.test(name);
@@ -26,9 +26,15 @@ function stagedName(version, platform, arch) {
 }
 
 function newer(version, than) {
-  const [a, b] = [version, than].map(text => text.split('.').map(part => parseInt(part, 10)));
-  const index = [0, 1, 2].find(place => a[place] !== b[place]);
-  return index !== undefined && a[index] > b[index];
+      const parse = text => {
+        const [, base, rev] = /^(\d+\.\d+\.\d+)(?:-mac\.(\d+))?$/.exec(text) ?? [];
+        if (!base) return null;
+        return [...base.split('.').map(part => parseInt(part, 10)), rev === undefined ? 0 : parseInt(rev, 10)];
+      };
+      const [a, b] = [version, than].map(parse);
+      if (!a || !b) return false;
+      const index = [0, 1, 2, 3].find(place => a[place] !== b[place]);
+      return index !== undefined && a[index] > b[index];
 }
 
 function readManager(release, current, platform = process.platform, arch = process.arch) {

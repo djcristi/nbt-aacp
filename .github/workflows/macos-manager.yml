@@ -1,11 +1,17 @@
 # Builds the macOS Apps Manager packages and publishes them as a release of this fork.
-# The head unit files come from upstream's official Windows release (no QNX SDP needed); every run bumps the patch
-# version and publishes a release the packaged Mac app updates itself from.
+# The head unit files come from upstream's official Windows release (no QNX SDP needed); each release uses the
+# upstream version with a macOS revision suffix (for example 1.3.3-mac.1), which the packaged Mac app updates itself from.
 name: macOS Apps Manager
 
 on:
   push:
     branches: [apps-macos-port]
+    paths:
+      - 'package.json'
+      - 'package-lock.json'
+      - 'manager/**'
+      - 'apps/**'
+      - '.github/workflows/macos-manager.yml'
   workflow_dispatch:
     inputs:
       runner:
@@ -48,18 +54,12 @@ jobs:
         id: version
         run: |
           git fetch --tags --force
-          base=$(node -p "require('./package.json').version")
-          major=$(node -p "require('./package.json').version.split('.')[0]")
-          latest=$(git tag -l "v$major.[0-9]*.[0-9]*" | grep -E "^v$major\.[0-9]+\.[0-9]+$" | sort -V | tail -n 1 || true)
+          base=$(node -p "require('./package.json').version.replace(/-mac\.\d+$/, '')")
+          latest=$(git tag -l "v$base-mac.*" | grep -E "^v${base//./\\.}-mac\.[0-9]+$" | sort -V | tail -n 1 || true)
           version=$(node -e '
             const [base, latest] = process.argv.slice(1);
-            const parse = text => text.replace(/^v/, "").split(".").map(Number);
-            if (!latest) console.log(parse(base).join("."));
-            else {
-              const b = parse(base), l = parse(latest);
-              const cmp = l[0] - b[0] || l[1] - b[1] || l[2] - b[2];
-              console.log(cmp >= 0 ? [l[0], l[1], l[2] + 1].join(".") : b.join("."));
-            }
+            const rev = latest ? Number(latest.split("-mac.")[1]) + 1 : 1;
+            console.log(`${base}-mac.${rev}`);
           ' "$base" "$latest")
           echo "version=$version" >> "$GITHUB_OUTPUT"
           npm version --no-git-tag-version --allow-same-version "$version"
