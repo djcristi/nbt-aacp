@@ -1,0 +1,70 @@
+# Retries the macOS Apps Manager build when GitHub did not give it a runner.
+# A queued job that never gets a macOS runner fails after 15 minutes with
+# "The job was not acquired by Runner of type hosted even after multiple
+# attempts". This workflow reacts to that failure (immediately via workflow_run
+# and every 15 minutes via schedule) and starts a fresh run on the next runner
+# label, up to 6 runs per commit.
+name: macOS Apps Manager retry
+
+on:
+  workflow_run:
+    workflows: ["macOS Apps Manager"]
+    types: [completed]
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  retry:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Start a new attempt if no runner was acquired
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          workflow=macos-manager.yml
+          if [ "${{ github.event_name }}" = "workflow_run" ]; then
+            if [ "${{ github.event.workflow_run.conclusion }}" != "failure" ]; then
+              echo "previous run did not fail; nothing to do"
+              exit 0
+            fi
+            run_id="${{ github.event.workflow_run.id }}"
+          else
+            read -r run_id status conclusion < <(gh run list -R "$repo" --workflow "$workflow" --branch macos --limit 1 --json databaseId,status,conclusion --jq '.[0] | "\(.databaseId) \(.status) \(.conclusion)"')
+            if [ "$status" != "completed" ] || [ "$conclusion" != "failure" ]; then
+              echo "latest run is $status/$conclusion; nothing to do"
+              exit 0
+            fi
+          fi
+          no_runner=0
+          while read -r job; do
+            [ -n "$job" ] || continue
+            if gh api "repos/$repo/check-runs/$job/annotations" --jq '.[].message' 2>/dev/null | grep -q 'not acquired by Runner'; then
+              no_runner=1
+            fi
+          done < <(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq '.jobs[] | select(.conclusion == "failure" or .conclusion == "cancelled") | .id')
+          if [ "$no_runner" -eq 0 ]; then
+            echo "run $run_id failed for another reason; not retrying"
+            exit 0
+          fi
+          label=$(gh api "repos/$repo/actions/runs/$run_id/jobs?per_page=100" --jq '.jobs[0].labels[0] // "macos-15"')
+          sha=$(gh api "repos/$repo/actions/runs/$run_id" --jq .head_sha)
+          recent=$(gh api "repos/$repo/actions/workflows/$workflow/runs?head_sha=$sha&per_page=100" --jq '[.workflow_runs[] | select(.created_at > ((now - 7200) | todate))] | length')
+          if [ "$recent" -ge 6 ]; then
+            echo "already $recent runs for $sha; stopping retries"
+            exit 0
+          fi
+          case "$label" in
+            macos-15) next=macos-26 ;;
+            macos-26) next=macos-15-intel ;;
+            macos-15-intel) next=macos-26-intel ;;
+            *) next=macos-15 ;;
+          esac
+          echo "run $run_id had no runner (label $label); starting a new run on $next (recent runs: $recent)"
+          gh workflow run "$workflow" -R "$repo" --ref macos -f runner="$next"
