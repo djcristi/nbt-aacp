@@ -46,12 +46,12 @@ jobs:
           base=$(node -p "require('./package.json').version")
           version=$(node -e '
             const [base, latest] = process.argv.slice(1);
-            const parse = text => text.replace(/^v/, '').split('.').map(Number);
-            if (!latest) console.log(parse(base).join('.'));
+            const parse = text => text.replace(/^v/, "").split(".").map(Number);
+            if (!latest) console.log(parse(base).join("."));
             else {
               const b = parse(base), l = parse(latest);
               const cmp = l[0] - b[0] || l[1] - b[1] || l[2] - b[2];
-              console.log(cmp >= 0 ? [l[0], l[1], l[2] + 1].join('.') : b.join('.'));
+              console.log(cmp >= 0 ? [l[0], l[1], l[2] + 1].join(".") : b.join("."));
             }
           ' "$base" "$latest")
           echo "version=$version" >> "$GITHUB_OUTPUT"
