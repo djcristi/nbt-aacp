@@ -36,7 +36,7 @@ jobs:
             fi
             run_id="${{ github.event.workflow_run.id }}"
           else
-            read -r run_id status conclusion < <(gh run list -R "$repo" --workflow "$workflow" --branch macos --limit 1 --json databaseId,status,conclusion --jq '.[0] | "\(.databaseId) \(.status) \(.conclusion)"')
+            read -r run_id status conclusion < <(gh run list -R "$repo" --workflow "$workflow" --branch apps-macos-port --limit 1 --json databaseId,status,conclusion --jq '.[0] | "\(.databaseId) \(.status) \(.conclusion)"')
             if [ "$status" != "completed" ] || [ "$conclusion" != "failure" ]; then
               echo "latest run is $status/$conclusion; nothing to do"
               exit 0
@@ -67,4 +67,4 @@ jobs:
             *) next=macos-15 ;;
           esac
           echo "run $run_id had no runner (label $label); starting a new run on $next (recent runs: $recent)"
-          gh workflow run "$workflow" -R "$repo" --ref macos -f runner="$next"
+          gh workflow run "$workflow" -R "$repo" --ref apps-macos-port -f runner="$next"
