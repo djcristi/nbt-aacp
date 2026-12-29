@@ -1,3 +1,4 @@
+const { installAppMenu } = require('./menu');
 // SPDX-License-Identifier: GPL-3.0-only
 const { app, dialog, net } = require('electron');
 const os = require('node:os');
@@ -36,10 +37,11 @@ async function takeLock() {
 
 // a copy run from source has no updates
 function updater() {
-  const kind = app.isPackaged && ownInstall({ platform: process.platform, arch: process.arch, env: process.env,
+  if (!app.isPackaged) return null;
+  const kind = process.platform === 'darwin' ? { path: join(dirname(app.getPath('exe')), '../..') } : ownInstall({ platform: process.platform, arch: process.arch, env: process.env,
     execPath: app.getPath('exe') });
   if (!kind) return null;
-  return new ManagerUpdater({ version: app.getVersion(), kind, exe: replaced || kind.path, replaces: Boolean(replaced),
+  return new ManagerUpdater({ version: app.getVersion(), kind, platform: process.platform, arch: process.arch, exe: replaced || kind.path, replaces: Boolean(replaced),
     folder: join(app.getPath('userData'), 'update'), fetch: (url, options) => net.fetch(url, options), takeLock });
 }
 
@@ -64,6 +66,7 @@ function startLog(root) {
 
 app.whenReady().then(() => {
   const root = app.getAppPath();
+  installAppMenu();
   const journal = startLog(root);
   const payload = app.isPackaged ? join(process.resourcesPath, 'payload') : join(root, 'build/payload');
   const handlers = registerHandlers({ root, payload, userData: app.getPath('userData'), updates: updater(), journal,

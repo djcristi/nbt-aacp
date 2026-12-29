@@ -2,7 +2,8 @@
 // the notice about a newer Apps Manager: offer it, download it in the background, restart into it
 (function () {
   const byId = id => document.getElementById('manager-update' + id);
-  const RELEASES_PAGE = 'https://github.com/Kammelleon/myNBT-iD4-Apps/releases';
+  const RELEASES_PAGE = document.documentElement.dataset.os === 'mac'
+    ? 'https://github.com/djcristi/nbt-aacp/releases' : 'https://github.com/Kammelleon/myNBT-iD4-Apps/releases';
   const PHASES = {
     offered: { title: version => `Version ${version} of the Apps Manager is available`, yes: 'Download now',
       no: 'Later',

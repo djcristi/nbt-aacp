@@ -20,7 +20,7 @@ const { profilesFor, suggestions } = require('#nbt/profiles');
 const { releaseStore } = require('./releases');
 const { silent } = require('./session-log');
 const { downloadLogs } = require('./download-logs');
-const { RELEASES_PAGE } = require('./updater');
+const { RELEASES_PAGE, MAC_REPOSITORY } = require('./updater');
 const { askForceClose } = require('./force-close-dialog');
 const { checkAccess } = require('#nbt/access');
 const { sshState, unlockSsh, restoreSsh, forceCloseSsh } = require('#nbt/enet/index');
@@ -151,7 +151,7 @@ function registerHandlers({ root, payload, userData, apps = discoverApps(root), 
 
   // only the Manager's releases, an app's project page and its authors' GitHub profiles open, in the PC's browser
   handle('installer:open-link', async url => {
-    const known = url === RELEASES_PAGE || [...apps.values()].some(app => app.project === url ||
+    const known = url === RELEASES_PAGE || url === `https://github.com/${MAC_REPOSITORY}/releases` || [...apps.values()].some(app => app.project === url ||
       app.authors?.some(author => 'https://github.com/' + author.github === url));
     if (!known) throw new InstallError('Unknown link.');
     await shell.openExternal(url);

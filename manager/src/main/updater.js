@@ -1,3 +1,5 @@
+const MAC_REPOSITORY = 'djcristi/nbt-aacp';
+const macSwap = require('./manager-swap-mac');
 // SPDX-License-Identifier: GPL-3.0-only
 // find a newer Manager on GitHub, download it and hand over to it
 const { createHash } = require('node:crypto');
@@ -11,18 +13,21 @@ const { portable } = require('./own-install');
 const REPOSITORY = 'Kammelleon/myNBT-iD4-Apps';
 const RELEASES_PAGE = `https://github.com/${REPOSITORY}/releases`;
 const LARGEST = 300 * 1024 * 1024;
-const TAG = /^v(\d+\.\d+\.\d+)$/;
-const STAGED = /^(\d+\.\d+\.\d+)\.(exe|AppImage|dmg|app)$/;
+const TAG = /^v(\d+\.\d+\.\d+(?:-mac\.\d+)?)$/;
+const STAGED = /^(\d+\.\d+\.\d+(?:-mac\.\d+)?)(?:-mac-(arm64|x64))?\.(exe|AppImage|dmg|app|zip)$/;
 
 function newer(version, than) {
-  const [a, b] = [version, than].map(text => text.split('.').map(part => parseInt(part, 10)));
-  const index = [0, 1, 2].find(place => a[place] !== b[place]);
-  return index !== undefined && a[index] > b[index];
+      const [a, b] = [version, than].map(text => text.split(/\.|-mac\./).map(Number));
+      for (let i = 0; i < 4; i++) {
+        const diff = (a[i] ?? 0) - (b[i] ?? 0);
+        if (diff) return diff > 0;
+      }
+      return false;
 }
 
-function readManager(release, current, asset) {
+function readManager(release, current, asset, repository) {
   const version = TAG.exec(release?.tag_name ?? '')?.[1];
-  const file = releaseFile(release, REPOSITORY, name => asset.test(name), LARGEST);
+  const file = releaseFile(release, repository, name => asset.test(name), LARGEST);
   if (release?.draft || release?.prerelease || !version || !file || !newer(version, current)) return null;
   return { version, ...file, notes: String(release.body ?? '').slice(0, 20000) };
 }
@@ -58,7 +63,12 @@ class ManagerUpdater {
   #finished;
   #downloading;
 
-  constructor({ version, exe, kind = portable(exe), replaces = false, folder, fetch, takeLock, start, limit }) {
+  constructor({ version, exe, platform, arch, kind = portable(exe), replaces = false, folder, fetch, takeLock, start, limit }) {
+    this.swap = platform === 'darwin' ? macSwap : swap;
+    this.repository = platform === 'darwin' ? MAC_REPOSITORY : REPOSITORY;
+    if (platform === 'darwin') {
+      kind = { arch, ext: '-mac-' + arch + '.zip', asset: new RegExp('^myNBT-Apps-Manager-[0-9.]+(?:-mac\\.\\d+)?-mac-' + arch + '\\.zip$') };
+    }
     Object.assign(this, { version, exe, kind, replaces, folder, fetch, takeLock, start, limit });
   }
 
@@ -73,10 +83,10 @@ class ManagerUpdater {
   // keeps only a finished download of a later version; the one this program runs from stays locked until the next start
   async #tidy() {
     for (const name of await fs.readdir(this.folder).catch(() => [])) {
-      const version = STAGED.exec(name)?.[1];
+      const [, version, arch] = STAGED.exec(name) ?? [];
       // a new Mac version runs from its unpacked app until the next start
       if (this.replaces && name === this.version + '.app') continue;
-      if (name.endsWith('.part') || version && !newer(version, this.version)) {
+      if (name.endsWith('.part') || version && ((arch && arch !== this.kind.arch) || !newer(version, this.version))) {
         await fs.rm(join(this.folder, name), { recursive: true, force: true }).catch(() => {});
       }
     }
@@ -90,15 +100,15 @@ class ManagerUpdater {
 
   async #arrive() {
     const { exe, folder, takeLock, limit } = this;
-    if (this.replaces) await swap.takePlace({ exe, folder, takeLock, limit });
-    else await swap.dropIncoming(exe);
+    if (this.replaces) await this.swap.takePlace({ exe, folder, takeLock, limit });
+    else await this.swap.dropIncoming(exe);
     await this.#tidy();
     return this.replaces;
   }
 
   async check() {
-    this.#found = readManager(await askGitHub(this.fetch, REPOSITORY + '/releases/latest'), this.version,
-      this.kind.asset);
+    this.#found = readManager(await askGitHub(this.fetch, this.repository + '/releases/latest'), this.version,
+      this.kind.asset, this.repository);
     if (!this.#found) return null;
     const { version, notes } = this.#found;
     if (this.kind.manual) return { version, notes, ready: false, manual: true };
@@ -114,7 +124,7 @@ class ManagerUpdater {
   async #download(onProgress) {
     if (!this.#found) throw new InstallError('No newer version is known.');
     if (await this.#isReady()) return;
-    await swap.checkWritable(this.exe);
+    await this.swap.checkWritable(this.exe);
     await fs.mkdir(this.folder, { recursive: true });
     await fetchWhole(this.fetch, this.#found, this.#staged(), onProgress);
   }
@@ -128,6 +138,7 @@ class ManagerUpdater {
       throw new InstallError('The downloaded file is missing or damaged. Download it again.');
     }
     const { exe, folder, kind, start, limit } = this;
+    if (this.swap === macSwap) return macSwap.startNew({ exe, file, sha256: this.#found.sha256, folder, start, limit });
     const { source, program } = await kind.prepare(file, folder, this.#found.version).catch(error => {
       throw new InstallError('The new version could not be unpacked: ' + error.message);
     });
@@ -135,4 +146,4 @@ class ManagerUpdater {
   }
 }
 
-module.exports = { RELEASES_PAGE, ManagerUpdater };
+module.exports = { RELEASES_PAGE, MAC_REPOSITORY, ManagerUpdater };
