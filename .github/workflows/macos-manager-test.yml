@@ -6,12 +6,14 @@ on:
     paths:
       - 'package.json'
       - 'package-lock.json'
-      - 'manager/**'
-      - 'apps/**'
-      - 'platform/**'
+      - 'manager/src/**'
+      - 'manager/assets/**'
+      - 'apps/*/app.json'
+      - 'apps/*/installer/*.js'
+      - 'platform/ecu-identify/variants.json'
+      - 'platform/ecu-profiles/*.json'
       - 'docs/images/**'
       - 'tools/build/test-dashboard.zip'
-      - '!manager/**/*.md'
   workflow_dispatch:
     inputs:
       runner:
@@ -28,25 +30,53 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  macos:
+  check:
     if: github.ref == 'refs/heads/apps-macos-port-test'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: plan
+        run: |
+          version=$(node .github/mac-release.cjs)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  macos:
+    needs: check
+    if: needs.check.outputs.version != ''
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
     runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+      - name: Recheck after waiting for a runner
+        id: recheck
+        run: |
+          current=$(node .github/mac-release.cjs)
+          if [ "$current" = "$VERSION" ]; then echo 'build=yes' >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v5
+        if: steps.recheck.outputs.build == 'yes'
         with:
           node-version: 24
           cache: npm
       - name: Install packages
+        if: steps.recheck.outputs.build == 'yes'
         run: |
           npm ci
           node node_modules/electron/install.js
       - name: Install 7-Zip
+        if: steps.recheck.outputs.build == 'yes'
         run: command -v 7zz >/dev/null || brew install sevenzip
       - name: Head unit files from upstream release
+        if: steps.recheck.outputs.build == 'yes'
         run: |
           sh manager/tools/payload_from_release.sh
           if [ "$(git rev-parse HEAD:apps/test)" != "$(cat tools/build/test-dashboard.tree)" ]; then
@@ -56,44 +86,38 @@ jobs:
           unzip -q tools/build/test-dashboard.zip -d build/payload
           npm test
       - name: Version and payload record
-        id: version
+        if: steps.recheck.outputs.build == 'yes'
         run: |
-          git fetch --tags --force
-          base=$(node -p "require('./package.json').version.replace(/-mac-test\.\d+$/, '')")
-          latest=$(git tag -l "v$base-mac-test.*" | grep -E "^v${base//./\\.}-mac-test\.[0-9]+$" | sort -V | tail -n 1 || true)
-          version=$(node -e '
-            const [base, latest] = process.argv.slice(1);
-            const rev = latest ? Number(latest.split("-mac-test.")[1]) + 1 : 1;
-            console.log(`${base}-mac-test.${rev}`);
-          ' "$base" "$latest")
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          npm version --no-git-tag-version --allow-same-version "$version"
+          npm version --no-git-tag-version --allow-same-version "$VERSION"
           node manager/tools/verify_payload.js "$(git rev-parse HEAD)"
       - name: Build the macOS packages
+        if: steps.recheck.outputs.build == 'yes'
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: npm run dist:mac
       - name: Checksums
+        if: steps.recheck.outputs.build == 'yes'
         run: |
           cd build/installer
           rm -f SHA256SUMS.txt
           for file in *.zip *.dmg; do shasum -a 256 "$file" >> SHA256SUMS.txt; done
           cat SHA256SUMS.txt
       - uses: actions/upload-artifact@v5
+        if: steps.recheck.outputs.build == 'yes'
         with:
-          name: macos-apps-manager-${{ steps.version.outputs.version }}
+          name: macos-apps-manager-${{ needs.check.outputs.version }}
           path: |
             build/installer/*.zip
             build/installer/*.dmg
             build/installer/SHA256SUMS.txt
       - name: Release
-        if: github.ref == 'refs/heads/apps-macos-port-test'
+        if: steps.recheck.outputs.build == 'yes'
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
           git fetch origin --tags
-          if git tag --points-at HEAD | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+-mac-test\.[0-9]+$'; then exit 0; fi
+          current=$(node .github/mac-release.cjs)
+          if [ "$current" != "$VERSION" ]; then exit 0; fi
           gh release create "v$VERSION" --target "$GITHUB_SHA" --prerelease --latest=false --title "myNBT Apps Manager Test $VERSION" \
             --notes "Test channel only (Apple Silicon and Intel). Includes the experimental Test dashboard and B47 labels. Gear and per-wheel readings are unavailable. Not vehicle-tested." \
             build/installer/*.zip build/installer/*.dmg build/installer/SHA256SUMS.txt
