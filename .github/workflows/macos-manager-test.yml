@@ -11,7 +11,6 @@ on:
       - 'platform/**'
       - 'docs/images/**'
       - 'tools/build/test-dashboard.zip'
-      - '.github/workflows/macos-manager.yml'
       - '!manager/**/*.md'
   workflow_dispatch:
     inputs:
@@ -50,6 +49,10 @@ jobs:
       - name: Head unit files from upstream release
         run: |
           sh manager/tools/payload_from_release.sh
+          if [ "$(git rev-parse HEAD:apps/test)" != "$(cat tools/build/test-dashboard.tree)" ]; then
+            echo 'Rebuild the QNX Test payload and update tools/build/test-dashboard.tree before releasing.' >&2
+            exit 1
+          fi
           unzip -q tools/build/test-dashboard.zip -d build/payload
           npm test
       - name: Version and payload record
