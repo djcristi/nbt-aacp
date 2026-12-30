@@ -36,7 +36,7 @@
     { "ecu": "12", "index": "0F1EF0", "table": "D73N57E0", "name": "D73N57E0", "engine": "N57" },
     { "ecu": "12", "index": "0F1F70", "table": "D75BX7A0", "name": "D75BX7A0", "engine": "N47/N57" },
     { "ecu": "12", "index": "0F1F80", "table": "D75BX7A0", "name": "D75BX7A0", "engine": "N47/N57" },
-    { "ecu": "12", "index": "0F1F90", "table": "D70BX7A0", "name": "D70BX7A0", "engine": "N47" },
+    { "ecu": "12", "index": "0F1F90", "table": "D70BX7A0", "name": "D70BX7A0", "engine": "N47/B47" },
     { "ecu": "12", "index": "0F1FA0", "table": "D70BX7A0", "name": "D70BX7A0", "engine": "N57" },
     { "ecu": "12", "index": "0F1FE8", "table": "D83BX7C0", "name": "D83BX7C0" },
     { "ecu": "12", "index": "0F1FF0", "table": "D83BX7C0", "name": "D83BX7C0" },

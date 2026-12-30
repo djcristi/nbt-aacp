@@ -38,6 +38,17 @@ test('a control unit without a DID profile resolves to a name only', () => {
   assert.deepEqual(dsc.values, {});
 });
 
+test('F10 520d B47 shares the N47 index without changing the diesel profile', () => {
+  const unit = describe('12', { index: '0F1F90' });
+  assert.equal(unit.engine, 'N47/B47');
+  assert.equal(describe('12', { index: '0F1FA0' }).engine, 'N57');
+  const profile = profilesFor([unit])['12'];
+  assert.equal(profile.table, 'D70BX7A0');
+  assert.ok(profile.values.correction_1 && profile.values.cylinders && profile.values.battery_voltage);
+  assert.equal(profile.values.oil_pressure, undefined);
+});
+
+
 test('an unlisted index falls back to the family named by its address', () => {
   const unit = describe('12', { index: '0F9999' });
   assert.equal(unit.status, 'unknown');

@@ -1,0 +1,16 @@
+{
+  "name": "Test",
+  "description": "Battery voltage, coolant and oil temperatures, and relative boost. Gear and per-wheel tire data are not yet available.",
+  "image": "docs/images/test.png",
+  "order": 16,
+  "since": "1.4.2",
+  "license": "GPL-3.0-only",
+  "installer": "installer/descriptor.js",
+  "authors": [
+    {
+      "name": "djcristi",
+      "github": "djcristi"
+    }
+  ],
+  "project": "https://github.com/djcristi/nbt-aacp"
+}

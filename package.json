@@ -1,7 +1,8 @@
 {
   "name": "mynbt-apps-manager",
-  "productName": "myNBT Apps Manager",
+  "productName": "myNBT Apps Manager Test",
   "version": "1.4.2",
+  "mynbtChannel": "test",
   "private": true,
   "license": "GPL-3.0-only",
   "author": "Kamil Bugla (Kammelleon)",
@@ -31,8 +32,8 @@
     "electron-builder": "^26.18.0"
   },
   "build": {
-    "appId": "com.kammelleon.mynbtappsmanager",
-    "productName": "myNBT Apps Manager",
+    "appId": "com.kammelleon.mynbtappsmanager.test",
+    "productName": "myNBT Apps Manager Test",
     "directories": { "output": "build/installer" },
     "win": { "target": "portable", "icon": "manager/assets/icon.png" },
     "portable": { "unpackDirName": true },
@@ -49,7 +50,7 @@
       "category": "public.app-category.utilities",
       "identity": "-",
       "hardenedRuntime": false,
-      "artifactName": "myNBT-Apps-Manager-${version}-mac-${arch}.${ext}"
+      "artifactName": "myNBT-Apps-Manager-Test-${version}-mac-${arch}.${ext}"
     },
     "files": [
       "package.json",
@@ -104,6 +105,7 @@
       "docs/images/fault-codes.png",
       "docs/images/xdrive.png",
       "docs/images/mhd.png",
+      "docs/images/test.png",
       "docs/images/battery.png",
       "docs/images/battery-gauges.png",
       "docs/images/battery-bars.png",

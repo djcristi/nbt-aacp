@@ -19,6 +19,8 @@ variant SGBD and its address for each index. Every row carries the SGBD name as 
 profile when `../ecu-profiles/profiles.json` defines one, plus a display `name` and the engine where the table
 states it.
 
+An F10 520d with a B47D20 returned `0F1F90` at address `12`. Keep `N47/B47` for this index when regenerating the list: the index selects `D70BX7A0`, not a unique engine. This does not establish oil pressure sensor support.
+
 An index is matched only at its own diagnostic address, so a reply from the wrong unit cannot borrow another
 unit's DIDs. An index the table does not list resolves to the control unit **family by address** from `units`
 (engine, gearbox, transfer case, DSC, dynamics manager); the Manager shows the family and the raw index, and the

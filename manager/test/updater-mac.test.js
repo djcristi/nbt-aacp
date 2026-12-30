@@ -70,6 +70,33 @@ test('the download is kept under a macOS name and a later start sees it ready', 
   assert.deepEqual((await fs.readdir(join(exe, '..'))).filter(name => name.includes('.mynbt-')), []);
 });
 
+test('Test only offers the newest matching prerelease, even on the next page', async t => {
+  const { exe, folder } = await setup(t);
+  function candidate(version, arch = 'arm64') {
+    const name = 'myNBT-Apps-Manager-Test-' + version + '-mac-' + arch + '.zip';
+    const asset = { name, size: NEW.length, digest: SUM, browser_download_url: FILES + 'v' + version + '/' + name };
+    return { tag_name: 'v' + version, prerelease: true, assets: [asset] };
+  }
+  const first = Array(100).fill(release('9.9.9-mac.2'));
+  const chosen = candidate('1.4.2-mac-test.10');
+  const last = [candidate('2.0.0-mac-test.1', 'x64'), { ...candidate('3.0.0-mac-test.1'), draft: true },
+    { ...candidate('4.0.0-mac-test.1'), prerelease: false }, candidate('2026.1.1'), chosen, candidate('1.4.2-mac-test.9')];
+  const fetch = async url => {
+    if (url === chosen.assets[0].browser_download_url) return new Response(NEW);
+    assert.ok(url.startsWith('https://api.github.com/repos/' + REPOSITORY + '/releases?per_page=100&page='));
+    return Response.json(url.endsWith('=1') ? first : last);
+  };
+  const open = version => new ManagerUpdater({ exe, folder, version, fetch, platform: 'darwin', arch: 'arm64', channel: 'test' });
+  const app = open('1.4.2-mac-test.8');
+  assert.equal((await app.check()).version, '1.4.2-mac-test.10');
+  await app.download(() => {});
+  assert.equal((await app.check()).ready, true);
+  assert.equal(await open('1.4.2-mac-test.10').check(), null);
+  last.push(candidate('2.0.0-mac-test.1'));
+  assert.equal((await app.check()).version, '2.0.0-mac-test.1');
+});
+
+
 test('a start keeps only a newer download for this Mac', async t => {
   const { folder, open } = await setup(t);
   await fs.mkdir(folder);

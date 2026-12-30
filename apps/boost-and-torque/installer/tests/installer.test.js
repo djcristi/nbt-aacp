@@ -39,7 +39,7 @@ test('only the engine table and Units are shown, with every usable pressure pair
   assert.equal(field.value, '');
   assert.deepEqual(field.options[0], { value: '', label: 'Not selected' });
   assert.ok(field.options.some(o => o.value === 'MEVD172' && o.label === 'N55, MEVD17.2 (MEVD172)'));
-  assert.ok(field.options.some(o => o.value === 'D70BX7A0' && o.label === 'N47, N57 (D70BX7A0)'));
+  assert.ok(field.options.some(o => o.value === 'D70BX7A0' && o.label === 'B47, N47, N57 (D70BX7A0)'));
   const remote = app.remote({});
   const expected = [];
   for (const [table, { ecu, values }] of Object.entries(PROFILES)) {

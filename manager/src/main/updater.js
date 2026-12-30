@@ -1,3 +1,19 @@
+
+async function testUpdate(fetch, current, arch) {
+  let best = null;
+  for (let page = 1; ; page++) {
+    const releases = await askGitHub(fetch, MAC_REPOSITORY + '/releases?per_page=100&page=' + page);
+    for (const release of releases) {
+      const version = /^v(\d+\.\d+\.\d+-mac-test\.[1-9]\d*)$/.exec(release.tag_name)?.[1];
+      if (!version || release.draft || !release.prerelease || !newer(version, best?.version ?? current)) continue;
+      const asset = 'myNBT-Apps-Manager-Test-' + version + '-mac-' + arch + '.zip';
+      const file = releaseFile(release, MAC_REPOSITORY, name => name === asset, LARGEST);
+      if (file?.url !== 'https://github.com/' + MAC_REPOSITORY + '/releases/download/v' + version + '/' + asset) continue;
+      best = { version, ...file, notes: String(release.body ?? '').slice(0, 20000) };
+    }
+    if (releases.length < 100) return best;
+  }
+}
 const MAC_REPOSITORY = 'djcristi/nbt-aacp';
 const macSwap = require('./manager-swap-mac');
 // SPDX-License-Identifier: GPL-3.0-only
@@ -14,10 +30,10 @@ const REPOSITORY = 'Kammelleon/myNBT-iD4-Apps';
 const RELEASES_PAGE = `https://github.com/${REPOSITORY}/releases`;
 const LARGEST = 300 * 1024 * 1024;
 const TAG = /^v(\d+\.\d+\.\d+(?:-mac\.\d+)?)$/;
-const STAGED = /^(\d+\.\d+\.\d+(?:-mac\.\d+)?)(?:-mac-(arm64|x64))?\.(exe|AppImage|dmg|app|zip)$/;
+const STAGED = /^(\d+\.\d+\.\d+(?:-mac(?:-test)?\.\d+)?)(?:-mac-(arm64|x64))?\.(exe|AppImage|dmg|app|zip)$/;
 
 function newer(version, than) {
-      const [a, b] = [version, than].map(text => text.split(/\.|-mac\./).map(Number));
+      const [a, b] = [version, than].map(text => text.split(/\.|-mac(?:-test)?\./).map(Number));
       for (let i = 0; i < 4; i++) {
         const diff = (a[i] ?? 0) - (b[i] ?? 0);
         if (diff) return diff > 0;
@@ -63,7 +79,8 @@ class ManagerUpdater {
   #finished;
   #downloading;
 
-  constructor({ version, exe, platform, arch, kind = portable(exe), replaces = false, folder, fetch, takeLock, start, limit }) {
+  constructor({ version, exe, platform, arch, channel, kind = portable(exe), replaces = false, folder, fetch, takeLock, start, limit }) {
+    this.testChannel = platform === 'darwin' && channel === 'test';
     this.swap = platform === 'darwin' ? macSwap : swap;
     this.repository = platform === 'darwin' ? MAC_REPOSITORY : REPOSITORY;
     if (platform === 'darwin') {
@@ -107,7 +124,7 @@ class ManagerUpdater {
   }
 
   async check() {
-    this.#found = readManager(await askGitHub(this.fetch, this.repository + '/releases/latest'), this.version,
+    this.#found = this.testChannel ? await testUpdate(this.fetch, this.version, this.kind.arch) : readManager(await askGitHub(this.fetch, this.repository + '/releases/latest'), this.version,
       this.kind.asset, this.repository);
     if (!this.#found) return null;
     const { version, notes } = this.#found;

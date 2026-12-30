@@ -41,7 +41,7 @@ function updater() {
   const kind = process.platform === 'darwin' ? { path: join(dirname(app.getPath('exe')), '../..') } : ownInstall({ platform: process.platform, arch: process.arch, env: process.env,
     execPath: app.getPath('exe') });
   if (!kind) return null;
-  return new ManagerUpdater({ version: app.getVersion(), kind, platform: process.platform, arch: process.arch, exe: replaced || kind.path, replaces: Boolean(replaced),
+  return new ManagerUpdater({ version: app.getVersion(), channel: require('../../../package.json').mynbtChannel, kind, platform: process.platform, arch: process.arch, exe: replaced || kind.path, replaces: Boolean(replaced),
     folder: join(app.getPath('userData'), 'update'), fetch: (url, options) => net.fetch(url, options), takeLock });
 }
 
